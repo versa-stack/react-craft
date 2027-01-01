@@ -89,27 +89,38 @@ const resolverMap: CraftNodeResolverMapReact = {
   CraftContainerExample: {
     componentName: "CraftContainerExample",
     component: Container,
+    props: [],
     slots: ["header", "body"],
   },
   CraftListExample: {
     componentName: "CraftListExample",
     component: List as any,
+    props: [],
     slots: ["default"],
     slotsProps: { default: ["item", "index"] },
   },
   TwoColumns: {
     componentName: "TwoColumns",
     component: TwoColumns,
+    props: ["title"],
     slots: ["header", "default", "aside"],
   },
-  PlainText: { componentName: "PlainText", component: PlainText },
+  PlainText: {
+    componentName: "PlainText",
+    component: PlainText,
+    props: ["content", "componentName"],
+    elementProps: ["componentName"],
+  },
   CraftComponentRichText: {
     componentName: "CraftComponentRichText",
     component: RichText,
+    props: ["content", "translations", "locale", "fallbackLocale"],
   },
   CraftComponentSimpleText: {
     componentName: "CraftComponentSimpleText",
     component: SimpleText,
+    props: ["content", "componentName", "translations", "locale", "fallbackLocale"],
+    elementProps: ["componentName"],
   },
 };
 

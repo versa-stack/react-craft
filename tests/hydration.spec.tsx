@@ -12,8 +12,8 @@ const Text: ComponentType<{ content?: string }> = (props) =>
   createElement("p", null, props.content);
 
 const resolverMap = {
-  a: { componentName: "Btn", component: Button },
-  b: { componentName: "Txt", component: Text },
+  a: { componentName: "Btn", component: Button, props: [] },
+  b: { componentName: "Txt", component: Text, props: ["content"] },
 };
 
 const nodes: CraftNode[] = [
