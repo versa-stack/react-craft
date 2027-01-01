@@ -6,7 +6,13 @@ import { createRoot } from "react-dom/client";
 import { createElement, type ComponentType } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CraftNodeResolver, type CraftNode } from "@versa-stack/craft-core";
-import { CraftNodeTree, type CraftReactComponent } from "../src/index";
+import { renderToString } from "react-dom/server";
+import {
+  CraftNodeTree,
+  CraftRichTextContext,
+  useRichTextContext,
+  type CraftReactComponent,
+} from "../src/index";
 
 const srcDir = join(fileURLToPath(import.meta.url), "../../src");
 
@@ -83,5 +89,26 @@ describe("interactions", () => {
     expect(host.innerHTML).not.toContain("real");
     await act(async () => root.unmount());
     host.remove();
+  });
+});
+
+describe("site context", () => {
+  it("merges an outer provider with the richText prop, which wins", () => {
+    const Probe = () => {
+      const { locale, fallbackLocale } = useRichTextContext();
+      return createElement("p", null, `${locale} ${fallbackLocale}`);
+    };
+    const html = renderToString(
+      createElement(
+        CraftRichTextContext.Provider,
+        { value: { locale: "de", fallbackLocale: "en" } },
+        createElement(CraftNodeTree, {
+          nodes: [{ uuid: "p", componentName: "Probe", props: {}, slots: {} }],
+          resolverMap: { Probe: { componentName: "Probe", component: Probe } },
+          richText: { locale: "fr" },
+        }),
+      ),
+    );
+    expect(html).toBe("<p>fr en</p>");
   });
 });

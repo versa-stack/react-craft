@@ -47,7 +47,7 @@ const Text = ({ content }) => <p>{content}</p>;
 |---|---|
 | `src/` | The library source |
 | `tests/` | Unit, packaging and browser tests |
-| `vendor/` | The packed `@versa-stack/craft-core`, until it is on npm |
+| `vendor/` | The packed `@versa-stack/craft-core`, until it is on npm; `tests/parity.spec.tsx` renders its fixtures |
 
 ## Getting started
 
