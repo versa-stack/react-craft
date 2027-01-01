@@ -43,9 +43,14 @@ const Text = ({ content }) => <p>{content}</p>;
    `elementProps` the props that name an element, and in `events` the events
    your component emits. Leave renderers and editors out of the map.
 4. `createPageBudget` (`src/pageBudget.ts`) limits the nodes of one page render.
-   `onLimit` on `CraftNodeTree` tells you when nodes were left out.
+   `onLimit` on `CraftNodeTree` tells you when nodes were left out. Above the
+   limit, hydration can show fewer nodes than the limit. Children beyond it are
+   also removed from the tree you passed in, so keep a copy if you save it.
+   A stored `style` text longer than 10,000 characters is left out.
 5. `NodeBoundary` (`src/NodeBoundary.ts`) keeps a failing node from costing the
-   page. Server markup therefore holds React's `Suspense` comments.
+   page. Server markup therefore holds React's `Suspense` comments. With
+   `renderToString`, a failing component gives the host no server error; the
+   streaming renderers report it through `onError`.
 6. `src/domEvents.ts` maps stored event names to React prop names.
 7. `RichTextView` (`src/RichTextView.tsx`) renders stored rich text. Site-wide
    settings come from `CraftRichTextContext` (`src/richTextContext.ts`).

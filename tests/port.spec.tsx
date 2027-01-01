@@ -1,4 +1,4 @@
-import { createElement as h, StrictMode, useState } from "react";
+import { act, createElement as h, StrictMode, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { renderToString } from "react-dom/server";
@@ -97,6 +97,44 @@ describe("the node budget", () => {
     root.unmount();
   }, 30_000);
 
+  it("gives back the nodes a component closes", () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const error = vi.spyOn(console, "error");
+    let toggle = () => {};
+    const Acc = (p: { children?: ReactNode }) => {
+      const [open, set] = useState(true);
+      toggle = () => set((v) => !v);
+      return open ? p.children : null;
+    };
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        h(CraftNodeTree, {
+          nodes: [node("a", "Acc", {}, leaves(500))],
+          resolverMap: {
+            ...resolverMap,
+            Acc: { componentName: "Acc", component: Acc },
+          },
+        }),
+      ),
+    );
+    for (let i = 0; i < 100; i++) act(() => toggle());
+    expect(host.querySelectorAll("p").length).toBe(500);
+    expect(error).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+  }, 30_000);
+
+  it("tells the host when the tree was cut before rendering", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onLimit = vi.fn();
+    const tree = node("a", "div", {}, leaves(25_000));
+    server([tree], onLimit);
+    server([tree], onLimit);
+    expect(onLimit).toHaveBeenCalledTimes(2);
+  }, 30_000);
+
   it("ends nested data lists", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     let tree = node("n40", "p");
@@ -139,6 +177,12 @@ describe("stored shapes React would refuse", () => {
       html("p", { style: "color: red; background: url('a;b'); --x: 1" }),
     ).toBe(
       '<p style="color:red;background:url(&#x27;a;b&#x27;);--x:1"></p>',
+    );
+  });
+
+  it("leaves out a very long text style", () => {
+    expect(html("p", { style: `color: red;${"(".repeat(80_000)}` })).toBe(
+      "<p></p>",
     );
   });
 

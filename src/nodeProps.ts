@@ -9,8 +9,11 @@ type Props = Record<string, unknown>;
 // One declaration: a `;` inside quotes or brackets does not end it.
 const DECLARATION = /(?:[^;"'(]|"[^"]*"|'[^']*'|\([^)]*\))+/g;
 
-const parseStyle = (text: string): Props =>
-  Object.fromEntries(
+// Parsing takes time by the square of the length where brackets stay open.
+const MAX_STYLE_LENGTH = 10_000;
+
+const parseStyle = (text: string): Props | undefined =>
+  text.length > MAX_STYLE_LENGTH ? undefined : Object.fromEntries(
     (text.match(DECLARATION) ?? []).flatMap((declaration) => {
       const at = declaration.indexOf(":");
       if (at < 0) return [];

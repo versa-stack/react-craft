@@ -1,6 +1,7 @@
 import {
   createElement,
   Fragment,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -80,7 +81,12 @@ function CraftReactNode(props: CraftReactNodeProps): ReactElement | null {
   // falls back to the element the stored name gives — the same fallback the
   // Vue renderer applies — and a refused name leaves only the children.
   const resolvedNode = resolver.resolveNode(craftNode);
-  if (!isVisible(craftNode) || !budget.admit(instance)) return null;
+  const admitted = isVisible(craftNode) && budget.admit(instance);
+  useEffect(
+    () => (admitted ? budget.hold(instance) : undefined),
+    [admitted, budget, instance],
+  );
+  if (!admitted) return null;
 
   // `resolveComponent` honours a resolver's onResolveComponent hook and the
   // canvas' props.componentName; an entry without a component — or no entry
