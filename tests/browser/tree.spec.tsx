@@ -105,6 +105,7 @@ describe("declared events on DOM elements", () => {
           createElement("span", null, props.content)) as ComponentType<{
           content?: string;
         }>,
+        props: ["content"],
       },
     };
 
@@ -240,9 +241,22 @@ describe("form fields", () => {
     div: { componentName: "div" },
     input: { componentName: "input" },
     button: { componentName: "button" },
-    PlainText: { componentName: "PlainText", component: PlainText },
-    ModelText: { componentName: "ModelText", component: ModelText },
-    ModelSelect: { componentName: "ModelSelect", component: ModelSelect },
+    PlainText: {
+      componentName: "PlainText",
+      component: PlainText,
+      props: ["content"],
+    },
+    ModelText: {
+      componentName: "ModelText",
+      component: ModelText,
+      props: ["modelValue", "name"],
+    },
+    ModelSelect: {
+      componentName: "ModelSelect",
+      component: ModelSelect,
+      props: ["modelValue", "name"],
+      events: ["update:modelValue"],
+    },
   };
 
   const mountForm = async (context: CraftNodePropsContext = {}) => {
@@ -341,10 +355,11 @@ describe("scoped slot props", () => {
       List: {
         componentName: "List",
         component: List,
+        props: ["items"],
         slots: ["default"],
         slotsProps: { default: ["item", "index"] },
       },
-      Text: { componentName: "Text", component: Text },
+      Text: { componentName: "Text", component: Text, props: ["content"] },
     };
 
     const host = await mount(

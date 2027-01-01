@@ -109,6 +109,6 @@ describe("site context", () => {
         }),
       ),
     );
-    expect(html).toBe("<p>fr en</p>");
+    expect(html).toContain("<p>fr en</p>");
   });
 });

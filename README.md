@@ -24,7 +24,9 @@ const Text = ({ content }) => <p>{content}</p>;
 
 <CraftNodeTree
   nodes={[{ uuid: "1", componentName: "Text", props: { content: "Hi" }, slots: {} }]}
-  resolverMap={{ Text: { componentName: "Text", component: Text } }}
+  resolverMap={{
+    Text: { componentName: "Text", component: Text, props: ["content"] },
+  }}
 />;
 ```
 
@@ -35,10 +37,19 @@ const Text = ({ content }) => <p>{content}</p>;
 2. `CraftReactNode` (`src/CraftReactNode.tsx`) looks up the component, binds data
    to its props and renders it. A named slot arrives as a prop of that name, the
    default slot as `children`.
-3. `src/domEvents.ts` maps stored event names to React prop names.
-4. `RichTextView` (`src/RichTextView.tsx`) renders stored rich text. Site-wide
+3. `nodeProps` (`src/nodeProps.ts`) filters stored data. An element takes only
+   the attributes craft-core allows. A component takes only the names its entry
+   lists in `props`, so an entry without `props` passes nothing. List in
+   `elementProps` the props that name an element, and in `events` the events
+   your component emits. Leave renderers and editors out of the map.
+4. `createPageBudget` (`src/pageBudget.ts`) limits the nodes of one page render.
+   `onLimit` on `CraftNodeTree` tells you when nodes were left out.
+5. `NodeBoundary` (`src/NodeBoundary.ts`) keeps a failing node from costing the
+   page. Server markup therefore holds React's `Suspense` comments.
+6. `src/domEvents.ts` maps stored event names to React prop names.
+7. `RichTextView` (`src/RichTextView.tsx`) renders stored rich text. Site-wide
    settings come from `CraftRichTextContext` (`src/richTextContext.ts`).
-5. `useEditor` and `useIndicator` (`src/stores.ts`) read the stores of the
+8. `useEditor` and `useIndicator` (`src/stores.ts`) read the stores of the
    nearest `CraftEditorProvider`.
 
 ## Folder map

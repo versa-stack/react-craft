@@ -37,7 +37,10 @@ const resolverMap = {
 const render = (
   nodes: CraftNode[],
   map: CraftNodeResolverMapReact = resolverMap,
-) => renderToString(createElement(CraftNodeTree, { nodes, resolverMap: map }));
+) =>
+  renderToString(
+    createElement(CraftNodeTree, { nodes, resolverMap: map }),
+  ).replace(/<!--.*?-->/g, "");
 
 describe("bindableProps through CraftNodeTree", () => {
   it.each([
@@ -104,8 +107,8 @@ describe("bindableProps through CraftNodeTree", () => {
       expect(render([node("i", "img", { src: url })])).toContain(
         `src="${url}"`,
       );
-      expect(render([node("f", "iframe", { src: url })])).not.toContain(
-        `src="${url}"`,
+      expect(render([node("f", "a", { href: url })])).not.toContain(
+        `href="${url}"`,
       );
     },
   );
@@ -113,20 +116,25 @@ describe("bindableProps through CraftNodeTree", () => {
   it("binds on… props only when they are functions", () => {
     const Card: ComponentType<Record<string, unknown>> = (props) =>
       createElement("p", null, String(typeof props.onLabel));
-    const map = { Card: { componentName: "Card", component: Card } };
+    const map = {
+      Card: { componentName: "Card", component: Card, props: [] },
+    };
+    const host = {
+      Card: { ...map.Card, defaultProps: { onLabel: () => "On" } },
+    };
     // Stored content cannot hold a function, so a stored on… string binds
     // nothing; a host-supplied function reaches the component.
     expect(render([node("n", "Card", { onLabel: "On" })], map)).toContain(
       "undefined",
     );
-    expect(render([node("n", "Card", { onLabel: () => "On" })], map)).toContain(
+    expect(render([node("n", "Card")], host)).toContain(
       "function",
     );
   });
 });
 
 describe("bindableElement through CraftNodeTree", () => {
-  it.each(["p", "H1", "my-element", "svg", "foreignObject"])(
+  it.each(["p", "H1", "svg"])(
     "creates a %s element",
     (name) => {
       expect(bindableElement(name)).toBe(name);
@@ -134,6 +142,9 @@ describe("bindableElement through CraftNodeTree", () => {
   );
 
   it.each([
+    "my-element",
+    "foreignObject",
+    "iframe",
     "SCRIPT",
     "base",
     "meta",
@@ -189,7 +200,13 @@ describe("bindableElement through CraftNodeTree", () => {
 describe("bindableProps for a component", () => {
   const Card: ComponentType<Record<string, unknown>> = (props) =>
     createElement("div", null, Object.keys(props).sort().join(","));
-  const map = { Card: { componentName: "Card", component: Card } };
+  const map = {
+    Card: {
+      componentName: "Card",
+      component: Card,
+      props: ["innerHTML", "text", "href", "data", "inner-html"],
+    },
+  };
 
   it("refuses markup props and bad URLs, keeps the rest", () => {
     const html = render(
@@ -198,14 +215,14 @@ describe("bindableProps for a component", () => {
           innerHTML: "x",
           text: "x",
           href: "javascript:x",
-          data: "app:x",
+          data: "data:x",
           onLabel: "On",
           "inner-html": "x",
         }),
       ],
       map,
     );
-    expect(html).toContain("inner-html");
+    expect(html).not.toContain("inner-html");
     expect(html).toContain("text");
     expect(html).not.toContain("data");
     expect(html).not.toContain("innerHTML");
@@ -214,7 +231,11 @@ describe("bindableProps for a component", () => {
   });
 
   it("drops a __proto__ key from stored JSON", () => {
-    const bound = bindableProps(JSON.parse('{"__proto__":{"onclick":"x"}}'));
+    const bound = bindableProps(
+      JSON.parse('{"__proto__":{"onclick":"x"}}'),
+      "div",
+      [],
+    );
     expect(Object.keys(bound)).toEqual([]);
     expect(Object.getPrototypeOf(bound)).toBe(Object.prototype);
   });

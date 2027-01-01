@@ -1,6 +1,7 @@
 import {
   createElement,
   Fragment,
+  useId,
   useRef,
   useState,
   type ComponentType,
@@ -22,43 +23,44 @@ import {
   CraftNodePropsContext,
   CraftNodeResolver,
   bindableElement,
-  bindableProps,
   storedName,
 } from "@versa-stack/craft-core";
 import { DOM_EVENT_PROPS, reactEventProp, domTargetValue } from "./domEvents";
 import type { CraftReactComponent } from "./CraftNodeTree";
+import { NodeBoundary } from "./NodeBoundary";
+import { dropRefusedValue, nodeProps } from "./nodeProps";
+import type { PageBudget } from "./pageBudget";
+import { shallowEqual, type TreeRuntime } from "./treeRuntime";
 
-export type TreeRuntime = {
-  /** Runtime prop patches by uuid — the same bag `setNodeProps` writes. */
-  bag: Record<string, Record<string, unknown>>;
-  nodeMap: Map<string, CraftNode>;
-  /** Page-scoped bag shared across event dispatches. */
-  pageState: Record<string, unknown>;
-  bump: () => void;
-};
-
-const shallowEqual = (
-  a: Record<string, unknown> | undefined,
-  b: Record<string, unknown>,
-): boolean => {
-  if (!a) return false;
-  const aKeys = Object.keys(a);
-  const bKeys = Object.keys(b);
-  return (
-    aKeys.length === bKeys.length && aKeys.every((k) => Object.is(a[k], b[k]))
-  );
-};
-
-export function CraftReactNode(props: {
+type CraftReactNodeProps = {
   craftNode: CraftNode;
+  budget: PageBudget;
   resolver: CraftNodeResolver<unknown, CraftReactComponent>;
   nodeDataMap?: Record<string, CraftNodeDatasource | null>;
   eventsContext?: Record<string, unknown>;
   context: CraftNodePropsContext;
   runtime: TreeRuntime;
-}): ReactElement | null {
-  const { craftNode, resolver, nodeDataMap, eventsContext, context, runtime } =
-    props;
+};
+
+/** A node inside its own error boundary. */
+export const renderNode = (key: string, props: CraftReactNodeProps) =>
+  createElement(
+    NodeBoundary,
+    { key, node: props.craftNode },
+    createElement(CraftReactNode, props),
+  );
+
+function CraftReactNode(props: CraftReactNodeProps): ReactElement | null {
+  const {
+    craftNode,
+    budget,
+    resolver,
+    nodeDataMap,
+    eventsContext,
+    context,
+    runtime,
+  } = props;
+  const instance = useId();
 
   const [selfProps, setSelfProps] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,7 @@ export function CraftReactNode(props: {
   // falls back to the element the stored name gives — the same fallback the
   // Vue renderer applies — and a refused name leaves only the children.
   const resolvedNode = resolver.resolveNode(craftNode);
-  if (!isVisible(craftNode)) return null;
+  if (!isVisible(craftNode) || !budget.admit(instance)) return null;
 
   // `resolveComponent` honours a resolver's onResolveComponent hook and the
   // canvas' props.componentName; an entry without a component — or no entry
@@ -90,7 +92,7 @@ export function CraftReactNode(props: {
     resolver.resolveComponent(craftNode) ??
     (craftNodeIsCanvas(craftNode)
       ? storedName(craftNode.props?.componentName)
-      : resolvedNode?.componentName ?? storedName(craftNode.componentName));
+      : (resolvedNode?.componentName ?? storedName(craftNode.componentName)));
   if (typeof component === "string") component = bindableElement(component);
 
   const contextProps = resolveNodeContextProps(craftNode, context, resolver);
@@ -98,8 +100,11 @@ export function CraftReactNode(props: {
   const uuid = craftNode.uuid;
   const bag = runtime.bag;
 
+  const element = typeof component === "string" ? component : "";
+  const isElement = element !== "";
+  const defaults = resolvedNode?.defaultProps || {};
   const staticProps = {
-    ...(resolvedNode?.defaultProps || {}),
+    ...defaults,
     ...craftNode.props,
     ...contextProps,
   };
@@ -111,8 +116,13 @@ export function CraftReactNode(props: {
   // types, so an interaction reading ctx.nodeValues sees it too — seeded like
   // the Vue renderer's watchEffect.
   {
-    const initial =
-      staticProps.modelValue ?? staticProps.defaultValue ?? staticProps.value;
+    const bound = nodeProps(
+      { ...craftNode.props, ...contextProps },
+      defaults,
+      element,
+      resolvedNode,
+    );
+    const initial = bound.modelValue ?? bound.defaultValue ?? bound.value;
     const entry = bag[uuid] || {};
     if (
       initial !== undefined &&
@@ -152,6 +162,7 @@ export function CraftReactNode(props: {
         setBusy(v);
       },
     },
+    resolvedNode?.events,
   );
 
   const captureValue = (value: unknown) => {
@@ -166,8 +177,12 @@ export function CraftReactNode(props: {
     }
   };
 
-  const isElement = typeof component === "string";
-  const boundProps = { ...staticProps, ...runtimeProps };
+  const boundProps = nodeProps(
+    { ...craftNode.props, ...contextProps, ...runtimeProps, ...selfProps },
+    defaults,
+    element,
+    resolvedNode,
+  );
   // A controlled field shows what was typed until the host's props change;
   // otherwise it snaps back and its next commit resends the old value. A
   // component that emitted update:modelValue accepts modelValue by convention.
@@ -177,33 +192,12 @@ export function CraftReactNode(props: {
     (typed.name in boundProps || (!isElement && typed.name === "modelValue"))
       ? { [typed.name]: typed.value }
       : {};
-  // Stored and data-mapped props bind only what an element may take — the
-  // same bindableProps gate the Vue renderers use; a component receives the
-  // props it could declare, with no element name to judge against.
   const elementProps: Record<string, unknown> = {
+    ...boundProps,
+    ...typedNow,
+    ...(busy ? { "aria-busy": "true" } : {}),
     key: uuid,
-    ...bindableProps(
-      {
-        ...boundProps,
-        ...typedNow,
-        ...selfProps,
-        ...(busy ? { "aria-busy": "true" } : {}),
-      },
-      () => false,
-      isElement ? (component as string) : "",
-    ),
   };
-  // CraftCanvas' tag selector is an internal prop: Vue's CraftCanvas
-  // component consumes it, another element would carry it lowercase; React
-  // warns about the camelCase name, so it is deleted or lowercased.
-  if (isElement && "componentName" in elementProps) {
-    if (craftNodeIsCanvas(craftNode)) {
-      delete elementProps["componentName"];
-    } else {
-      elementProps["componentname"] = elementProps["componentName"];
-      delete elementProps["componentName"];
-    }
-  }
 
   for (const [on, handler] of Object.entries(handlers)) {
     const prop = reactEventProp(on);
@@ -255,28 +249,32 @@ export function CraftReactNode(props: {
   for (const slotName of renderableSlots(craftNode, resolvedNode)) {
     const render = (slotProps: Record<string, unknown>) =>
       data?.type
-        ? computeSlotChildren(data, slotNodes[slotName] || [], slotName).map(
-            (item) =>
-              createElement(CraftReactNode, {
-                key: item.key,
-                craftNode: item.craftNode,
+        ? computeSlotChildren(
+            data,
+            slotNodes[slotName] || [],
+            slotName,
+            budget.rows,
+          ).map((item) =>
+            renderNode(item.key, {
+              budget,
+              craftNode: item.craftNode,
+              resolver,
+              nodeDataMap,
+              eventsContext,
+              context: buildChildContext(
+                craftNode,
                 resolver,
-                nodeDataMap,
-                eventsContext,
-                context: buildChildContext(
-                  craftNode,
-                  resolver,
-                  context,
-                  slotName,
-                  slotProps,
-                  item.dataItem,
-                ),
-                runtime,
-              }),
+                context,
+                slotName,
+                slotProps,
+                item.dataItem,
+              ),
+              runtime,
+            }),
           )
         : (slotNodes[slotName] || []).map((child) =>
-            createElement(CraftReactNode, {
-              key: child.uuid,
+            renderNode(child.uuid, {
+              budget,
               craftNode: child,
               resolver,
               nodeDataMap,
@@ -300,6 +298,8 @@ export function CraftReactNode(props: {
       ...(typeof slotContent === "function" ? render({}) : slotContent),
     );
   }
+
+  dropRefusedValue(element, elementProps);
 
   // A refused element name leaves only its children — Vue's ChildrenOnly.
   if (component === null)

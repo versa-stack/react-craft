@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from "react";
 import {
+  buildCraftNodeTree,
   CraftNode,
   CraftNodeDatasource,
   CraftNodePropsContext,
@@ -17,7 +18,9 @@ import {
   type RichTextContext,
 } from "@versa-stack/craft-core";
 import { CraftRichTextContext } from "./richTextContext";
-import { CraftReactNode, type TreeRuntime } from "./CraftReactNode";
+import { renderNode } from "./CraftReactNode";
+import type { TreeRuntime } from "./treeRuntime";
+import { createPageBudget } from "./pageBudget";
 
 /** A React component, or the name of an intrinsic element such as `"section"`. */
 export type CraftReactComponent =
@@ -44,6 +47,24 @@ export type CraftNodeTreeProps = {
   /** Site-wide rich text settings — language, colours, fonts — merged over an
    * outer `CraftRichTextContext` and read by `RichTextView` inside the tree. */
   richText?: RichTextContext;
+  /** Called while rendering when the page has more nodes than it may. */
+  onLimit?: () => void;
+};
+
+// Fills in ids and leaves out children that contain themselves or lie too
+// deep. A frozen tree is copied first; a root that stays unusable is left out.
+const checked = (node: CraftNode): CraftNode[] => {
+  if (!node || typeof node !== "object") return [];
+  try {
+    return [buildCraftNodeTree(node)];
+  } catch {
+    try {
+      return [buildCraftNodeTree(structuredClone(node))];
+    } catch (e) {
+      console.error(`Node "${node.uuid}" was left out:`, e);
+      return [];
+    }
+  }
 };
 
 const collectNodes = (nodes: CraftNode[], into: Map<string, CraftNode>) => {
@@ -68,10 +89,11 @@ export function CraftNodeTree(props: CraftNodeTreeProps): ReactElement {
       ),
     [props.resolver, props.resolverMap],
   );
-  const nodeMap = useMemo(() => {
-    const map = new Map<string, CraftNode>();
-    collectNodes(props.nodes, map);
-    return map;
+  const { nodes, nodeMap } = useMemo(() => {
+    const nodes = props.nodes.flatMap(checked);
+    const nodeMap = new Map<string, CraftNode>();
+    collectNodes(nodes, nodeMap);
+    return { nodes, nodeMap };
   }, [props.nodes]);
   const [, setVersion] = useState(0);
   const runtime = useRef<TreeRuntime>({
@@ -90,12 +112,14 @@ export function CraftNodeTree(props: CraftNodeTreeProps): ReactElement {
     [outer, props.richText],
   );
 
+  const budget = createPageBudget(props.onLimit);
+
   return createElement(
     CraftRichTextContext.Provider,
     { value: richText },
-    props.nodes.map((node) =>
-      createElement(CraftReactNode, {
-        key: node.uuid,
+    nodes.map((node) =>
+      renderNode(node.uuid, {
+        budget,
         craftNode: node,
         resolver,
         nodeDataMap: props.nodeDataMap,
