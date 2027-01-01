@@ -20,7 +20,7 @@ const entryPoints = (pkg: Record<string, unknown>): string[] => {
   return paths;
 };
 
-describe("the published craft-react package", () => {
+describe("the published react-craft package", () => {
   it("ships every file its manifest points at", { timeout: 120_000 }, () => {
     execFileSync("npm", ["run", "build"], { cwd: pkgDir });
     const [pack] = JSON.parse(

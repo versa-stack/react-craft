@@ -2,24 +2,10 @@ import path from "path";
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 
-const packageName = "craft-react";
+const packageName = "react-craft";
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@versa-stack/craft-core": path.resolve(
-        __dirname,
-        "../craft-core/src/index",
-      ),
-    },
-  },
-  plugins: [
-    dts({
-      tsconfigPath: "tsconfig.build.json",
-      insertTypesEntry: true,
-      include: ["src/**/*.ts", "src/**/*.tsx", "../craft-core/src/**/*.ts"],
-    }),
-  ],
+  plugins: [dts({ insertTypesEntry: true, include: ["src"] })],
   build: {
     sourcemap: true,
     minify: "esbuild",
@@ -32,10 +18,7 @@ export default defineConfig({
     },
     rollupOptions: {
       external: [
-        "react",
-        "react-dom",
-        "uuid",
-        "jsonpath-plus",
+        "@versa-stack/craft-core",
         /^react(\/.+)?$/,
         /^react-dom(\/.+)?$/,
       ],
@@ -45,10 +28,6 @@ export default defineConfig({
         entryFileNames: (chunk) =>
           chunk.name === "index" ? `${packageName}.es.js` : "[name].js",
       },
-    },
-    commonjsOptions: {
-      include: [/node_modules/, /jsonpath/],
-      transformMixedEsModules: true,
     },
     emptyOutDir: true,
     reportCompressedSize: false,

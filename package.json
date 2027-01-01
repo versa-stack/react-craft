@@ -1,26 +1,33 @@
 {
-  "name": "@versa-stack/craft-react",
-  "version": "0.0.0",
+  "name": "@versa-stack/react-craft",
+  "private": true,
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Renders a craft-core page tree in a React app, on the server and in the browser.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/versa-stack/v-craft.git",
-    "directory": "packages/craft-react"
+    "url": "git+https://github.com/versa-stack/react-craft.git"
+  },
+  "homepage": "https://github.com/versa-stack/react-craft#readme",
+  "bugs": {
+    "url": "https://github.com/versa-stack/react-craft/issues"
   },
   "scripts": {
     "build": "rimraf dist && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:browser": "vitest run -c vitest.browser.config.ts"
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:browser": "vitest run -c vitest.browser.config.ts",
+    "check": "npm run build && npm run typecheck && npm run lint && npm test"
   },
   "type": "module",
-  "main": "./dist/craft-react.es.js",
-  "module": "./dist/craft-react.es.js",
+  "main": "./dist/react-craft.es.js",
+  "module": "./dist/react-craft.es.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/craft-react.es.js"
+      "import": "./dist/react-craft.es.js"
     }
   },
   "files": [
@@ -28,23 +35,28 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "jsonpath-plus": "^10.4.0",
-    "uuid": "^14.0.0"
+    "@versa-stack/craft-core": "file:vendor/versa-stack-craft-core-0.1.0.tgz"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.13.10",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitest/browser-playwright": "^5.1.1",
+    "eslint": "^9.39.5",
+    "happy-dom": "^21.0.4",
     "playwright": "^1.63.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.8.2",
+    "typescript-eslint": "^8.65.0",
     "vite": "^6.4.0",
-    "vite-plugin-dts": "^4.5.3"
+    "vite-plugin-dts": "^4.5.3",
+    "vitest": "^5.1.1"
   }
 }
